@@ -277,3 +277,12 @@ app_license = "mit"
 # List of apps whose translatable strings should be excluded from this app's translations.
 # ignore_translatable_strings_from = []
 
+
+# Material Request
+# ----------------
+doctype_js = {
+ "Material Request": "public/js/material_request.js",
+}
+
+# Ensure the WASCO fields exist when the app is installed.
+after_install = "wasco.patches.create_material_request_fields.create_fields"
