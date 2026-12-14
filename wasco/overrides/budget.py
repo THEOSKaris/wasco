@@ -52,24 +52,50 @@ class WascoBudget:
         self._check_duplicate_budget(account)
 
     def _set_fiscal_year_and_period(self):
-        fiscal_year_field = frappe.get_meta("Budget").get_field("fiscal_year")
-        if not fiscal_year_field:
+        """Set fiscal year and budget period for ERPNext v16 (from/to fiscal year)."""
+        meta = frappe.get_meta("Budget")
+        from_field = meta.get_field("from_fiscal_year")
+        to_field = meta.get_field("to_fiscal_year")
+
+        if not (from_field and to_field):
+            fiscal_year_field = meta.get_field("fiscal_year")
+            if fiscal_year_field:
+                fiscal_year = self.get("fiscal_year")
+                if not fiscal_year:
+                    fiscal_year = self._find_fiscal_year(
+                        self.get("budget_start_date"), self.get("budget_end_date")
+                    )
+                if fiscal_year:
+                    self.fiscal_year = fiscal_year
             return
 
-        fiscal_year = self.get("fiscal_year")
-        if not fiscal_year:
-            fiscal_year = self._find_fiscal_year(
-                self.get("budget_start_date"), self.get("budget_end_date")
-            )
-            if fiscal_year:
-                self.fiscal_year = fiscal_year
+        from_fiscal_year = self.get("from_fiscal_year")
+        to_fiscal_year = self.get("to_fiscal_year")
 
-        if fiscal_year and frappe.db.exists("Fiscal Year", fiscal_year):
-            fiscal_year_doc = frappe.get_doc("Fiscal Year", fiscal_year)
-            if fiscal_year_field and self.get("budget_start_date") is not None:
-                self.budget_start_date = fiscal_year_doc.start_date
-            if fiscal_year_field and self.get("budget_end_date") is not None:
-                self.budget_end_date = fiscal_year_doc.end_date
+        if not (from_fiscal_year and to_fiscal_year):
+            fiscal_years = frappe.get_all(
+                "Fiscal Year",
+                filters={"company": self.get("company"), "disabled": 0},
+                fields=["name", "start_date", "end_date"],
+                order_by="start_date desc",
+            )
+            if fiscal_years:
+                if not from_fiscal_year:
+                    from_fiscal_year = fiscal_years[0].get("name")
+                if not to_fiscal_year:
+                    to_fiscal_year = fiscal_years[-1].get("name")
+
+        if from_fiscal_year:
+            self.from_fiscal_year = from_fiscal_year
+        if to_fiscal_year:
+            self.to_fiscal_year = to_fiscal_year
+
+        if from_fiscal_year and frappe.db.exists("Fiscal Year", from_fiscal_year):
+            fiscal = frappe.get_doc("Fiscal Year", from_fiscal_year)
+            self.budget_start_date = fiscal.start_date
+        if to_fiscal_year and frappe.db.exists("Fiscal Year", to_fiscal_year):
+            fiscal = frappe.get_doc("Fiscal Year", to_fiscal_year)
+            self.budget_end_date = fiscal.end_date
 
     def _find_fiscal_year(self, start_date, end_date):
         if not start_date:
