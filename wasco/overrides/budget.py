@@ -17,12 +17,15 @@ class WascoBudget:
 
     def validate_override(self):
         """Validate a company-level budget and bypass dimension enforcement."""
-		# ERPNext v16: budget_against is a mandatory Select (Cost Center / Project).
+        # ERPNext v16: budget_against is a mandatory Select (Cost Center / Project).
         # Keep a valid value so Frappe's mandatory check passes; cost_center/project
         # stay empty to mark this record as a company-level (dimension-less) budget.
         self.budget_against = "Cost Center"
         self.cost_center = None
         self.project = None
+        # A company-level budget has no dimension: keep Frappe's mandatory check
+        # from blocking the save even if a site marks cost_center as mandatory.
+        self.flags.ignore_mandatory = True
 
         budget_amount = flt(self.get("budget_amount"))
         if budget_amount <= 0:
@@ -65,7 +68,7 @@ class WascoBudget:
             fiscal_year_doc = frappe.get_doc("Fiscal Year", fiscal_year)
             if fiscal_year_field and self.get("budget_start_date") is not None:
                 self.budget_start_date = fiscal_year_doc.start_date
-            if self.get("budget_end_date") is not None:
+            if fiscal_year_field and self.get("budget_end_date") is not None:
                 self.budget_end_date = fiscal_year_doc.end_date
 
     def _find_fiscal_year(self, start_date, end_date):
