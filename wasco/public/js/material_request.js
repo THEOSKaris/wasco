@@ -29,11 +29,9 @@ try {
 	console.log("[WASCO] script load: Material Request");
 
 	function wascoResolved(value) {
-		return {
-			then: function (resolve) {
-				return wascoResolved(resolve(value));
-			}
-		};
+		return new Promise(function (resolve) {
+			resolve(value);
+		});
 	}
 
 	function wascoIsEmpty(value) {
@@ -102,7 +100,9 @@ try {
 
 	function wascoSetField(frm, fieldname, value, action) {
 		console.log("[WASCO] field " + action + ":", fieldname, value);
-		return frm.set_value(fieldname, value, false, false, false).then(
+		return Promise.resolve(
+			frm.set_value(fieldname, value, false, false, false)
+		).then(
 			function () {
 				frm.refresh_field(fieldname);
 				return value;
