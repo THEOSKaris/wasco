@@ -17,7 +17,10 @@ class WascoBudget:
 
     def validate_override(self):
         """Validate a company-level budget and bypass dimension enforcement."""
-        self.budget_against = ""
+		# ERPNext v16: budget_against is a mandatory Select (Cost Center / Project).
+        # Keep a valid value so Frappe's mandatory check passes; cost_center/project
+        # stay empty to mark this record as a company-level (dimension-less) budget.
+        self.budget_against = "Cost Center"
         self.cost_center = None
         self.project = None
 
