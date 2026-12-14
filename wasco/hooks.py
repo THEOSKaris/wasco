@@ -7,7 +7,7 @@ app_license = "MIT"
 required_apps = []
 
 # include js/assets
-doctype_js = {"Material Request": "public/js/material_request.js"}
+doctype_js = {"Material Request": "public/js/material_request.js", "Budget": "public/js/budget.js"}
 
 # Extensions to existing doctypes (survive Frappe/ERPNext upgrades)
 extend_doctype_class = {
