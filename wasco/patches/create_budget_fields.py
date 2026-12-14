@@ -5,8 +5,8 @@ from frappe.custom.doctype.custom_field.custom_field import create_custom_fields
 
 def create_fields():
     create_custom_fields(
-        "Budget",
-        [
+        {
+            "Budget": [
             {
                 "fieldname": "custom_budget_override",
                 "label": "Budget Override (Company Level)",
@@ -25,7 +25,8 @@ def create_fields():
                 "allow_on_submit": 1,
                 "description": "Manual entry is allowed. If the value is less than 1 it is set to the Budget Amount.",
             },
-        ],
+        ]
+        },
         update=False,
     )
 
