@@ -17,6 +17,7 @@ def validate_material_request(doc, method=None):
         control_budget, auto_balance_budget = _calculate_budgets(doc)
         carry_forward = _get_carry_forward(doc)
     except Exception:
+        frappe.log_error(title="WASCO Material Request budget calculation failed")
         doc.set("custom_control_budget", None)
         doc.set("custom_auto_balance_budget", None)
         doc.set("custom_balance_budget", 0)
@@ -79,6 +80,7 @@ def _calculate_budgets(doc):
         filters={"company": doc.get("company"), "docstatus": 1, "account": ["in", accounts]},
         fields=[
             "name",
+            "docstatus",
             "account",
             "budget_amount",
             "custom_balance_budget",
@@ -86,7 +88,8 @@ def _calculate_budgets(doc):
             "project",
             "budget_start_date",
             "budget_end_date",
-            "fiscal_year",
+            "from_fiscal_year",
+            "to_fiscal_year",
         ],
         order_by="modified desc",
     )
@@ -111,23 +114,35 @@ def _budget_covers_transaction(budget, doc):
     transaction_date = doc.get("transaction_date")
     if not transaction_date:
         return True
+
     transaction_date = getdate(transaction_date)
     start_date = budget.get("budget_start_date")
     end_date = budget.get("budget_end_date")
+
     if not start_date or not end_date:
-        fiscal_year = budget.get("fiscal_year")
-        if fiscal_year and frappe.db.exists("Fiscal Year", fiscal_year):
-            fiscal = frappe.get_doc("Fiscal Year", fiscal_year)
-            start_date = fiscal.start_date
-            end_date = fiscal.end_date
+        from_fiscal_year = budget.get("from_fiscal_year")
+        to_fiscal_year = budget.get("to_fiscal_year")
+
+        if from_fiscal_year and frappe.db.exists("Fiscal Year", from_fiscal_year):
+            fiscal = frappe.get_doc("Fiscal Year", from_fiscal_year)
+            start_date = start_date or fiscal.start_date
+
+        if to_fiscal_year and frappe.db.exists("Fiscal Year", to_fiscal_year):
+            fiscal = frappe.get_doc("Fiscal Year", to_fiscal_year)
+            end_date = end_date or fiscal.end_date
+
     if not start_date or not end_date:
         return True
+
     return getdate(start_date) <= transaction_date <= getdate(end_date)
 
 
 def _match_budget_for_item(budgets, row):
     account = row.get("expense_account")
     account_budgets = [budget for budget in budgets if budget.get("account") == account]
+    submitted = [budget for budget in account_budgets if budget.get("docstatus") == 1]
+    if submitted:
+        account_budgets = submitted
     if not account_budgets:
         return None
 
