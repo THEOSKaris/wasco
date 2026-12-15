@@ -32,7 +32,8 @@ def validate_material_request(doc, method=None):
     doc.set("custom_auto_balance_budget", _round_currency(auto_balance_budget))
     doc.set("custom_balance_budget", _round_currency(carry_forward))
     doc.set("custom_pr_value", _round_currency(total_ngn))
-    doc.set("custom_balance_budget_cf", _round_currency(carry_forward - total_ngn))
+    cf_base = carry_forward if flt(carry_forward) >= 1 else auto_balance_budget
+    doc.set("custom_balance_budget_cf", _round_currency(cf_base - total_ngn))
 
 
 def _validate_expense_accounts(doc):
