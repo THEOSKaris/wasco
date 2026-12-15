@@ -8,6 +8,7 @@ from frappe.utils import flt, getdate
 def validate_material_request(doc, method=None):
     """Validate expense accounts and compute WASCO currency and budget fields."""
     _validate_expense_accounts(doc)
+    _set_currency_sources(doc)
     total_ngn, total_usd, total_myr = _calculate_totals(doc)
     doc.set("total_ngn", _round_currency(total_ngn))
     doc.set("total_usd", _round_currency(total_usd))
@@ -43,6 +44,25 @@ def _validate_expense_accounts(doc):
                 _("Row #{0}: Expense Account is mandatory.").format(row.get("idx")),
                 title=_("Expense Account Required"),
             )
+
+
+# Currency field -> hidden Link field that supplies its display symbol.
+CURRENCY_SOURCES = (
+    ("wasco_total_usd_currency", "USD"),
+    ("wasco_total_myr_currency", "MYR"),
+)
+
+
+def _set_currency_sources(doc):
+    """Keep the hidden Currency source fields set so $ and RM render correctly.
+
+    A Frappe Currency field shows the symbol of the currency named in the Link
+    field listed in its ``options``. Setting it here guarantees the symbols are
+    right even on records created before those Link fields existed.
+    """
+    for fieldname, currency in CURRENCY_SOURCES:
+        if doc.meta.has_field(fieldname) and not doc.get(fieldname):
+            doc.set(fieldname, currency)
 
 
 def _calculate_totals(doc):
