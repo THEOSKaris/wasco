@@ -4,3 +4,4 @@
 wasco.patches.create_material_request_fields
 wasco.patches.create_budget_fields
 wasco.patches.create_material_request_budget_fields
+wasco.patches.update_material_request_currency_display
