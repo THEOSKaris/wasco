@@ -73,11 +73,14 @@ class WascoBudget:
         to_fiscal_year = self.get("to_fiscal_year")
 
         if not (from_fiscal_year and to_fiscal_year):
+            fy_filters = {"disabled": 0}
+            if frappe.get_meta("Fiscal Year").get_field("company"):
+                fy_filters["company"] = self.get("company")
             fiscal_years = frappe.get_all(
                 "Fiscal Year",
-                filters={"company": self.get("company"), "disabled": 0},
-                fields=["name", "start_date", "end_date"],
-                order_by="start_date desc",
+                filters=fy_filters,
+                fields=["name", "year_start_date", "year_end_date"],
+                order_by="year_start_date desc",
             )
             if fiscal_years:
                 if not from_fiscal_year:
@@ -92,10 +95,10 @@ class WascoBudget:
 
         if from_fiscal_year and frappe.db.exists("Fiscal Year", from_fiscal_year):
             fiscal = frappe.get_doc("Fiscal Year", from_fiscal_year)
-            self.budget_start_date = fiscal.start_date
+            self.budget_start_date = getattr(fiscal, "year_start_date", None) or getattr(fiscal, "start_date", None)
         if to_fiscal_year and frappe.db.exists("Fiscal Year", to_fiscal_year):
             fiscal = frappe.get_doc("Fiscal Year", to_fiscal_year)
-            self.budget_end_date = fiscal.end_date
+            self.budget_end_date = getattr(fiscal, "year_end_date", None) or getattr(fiscal, "end_date", None)
 
     def _find_fiscal_year(self, start_date, end_date):
         if not start_date:
@@ -105,11 +108,11 @@ class WascoBudget:
         for row in frappe.get_all(
             "Fiscal Year",
             filters={"disabled": 0},
-            fields=["name", "start_date", "end_date"],
-            order_by="start_date asc",
+            fields=["name", "year_start_date", "year_end_date"],
+            order_by="year_start_date asc",
         ):
-            fiscal_start = getdate(row.start_date)
-            fiscal_end = getdate(row.end_date)
+            fiscal_start = getdate(row.get("year_start_date") or row.get("start_date"))
+            fiscal_end = getdate(row.get("year_end_date") or row.get("end_date"))
             if fiscal_start <= start and fiscal_end >= end:
                 return row.name
         return None
