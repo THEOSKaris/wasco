@@ -130,11 +130,11 @@ def _budget_covers_transaction(budget, doc):
 
         if from_fiscal_year and frappe.db.exists("Fiscal Year", from_fiscal_year):
             fiscal = frappe.get_doc("Fiscal Year", from_fiscal_year)
-            start_date = start_date or fiscal.start_date
+            start_date = start_date or getattr(fiscal, "year_start_date", None) or getattr(fiscal, "start_date", None)
 
         if to_fiscal_year and frappe.db.exists("Fiscal Year", to_fiscal_year):
             fiscal = frappe.get_doc("Fiscal Year", to_fiscal_year)
-            end_date = end_date or fiscal.end_date
+            end_date = end_date or getattr(fiscal, "year_end_date", None) or getattr(fiscal, "end_date", None)
 
     if not start_date or not end_date:
         return True
