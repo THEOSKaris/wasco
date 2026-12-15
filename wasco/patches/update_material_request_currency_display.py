@@ -9,10 +9,11 @@ not supported by Frappe: ``options`` must be the fieldname of a Link field
 pointing at the Currency doctype.
 
 This patch:
-1. re-applies the WASCO Material Request field definitions with update=True so
-   the already-existing Custom Field records pick up the corrected ``options``;
-2. creates the two hidden Link fields ``wasco_total_usd_currency`` (default USD)
-   and ``wasco_total_myr_currency`` (default MYR);
+1. creates the two hidden Link fields ``wasco_total_usd_currency`` (default USD)
+   and ``wasco_total_myr_currency`` (default MYR), and any other missing field;
+2. writes ``options`` directly onto the existing Custom Field records of
+   ``total_usd`` / ``total_myr``, because ``create_custom_fields`` is not
+   reliable about rewriting ``options`` on fields that already exist;
 3. backfills those hidden fields on existing Material Requests, including
    submitted ones, so old documents also show the right symbol;
 4. clears the doctype cache so the change takes effect without a rebuild.
@@ -25,30 +26,72 @@ from frappe.custom.doctype.custom_field.custom_field import create_custom_fields
 
 from wasco.patches.create_material_request_budget_fields import MATERIAL_REQUEST_FIELDS
 
-# (hidden Link fieldname, currency to store, Currency field that reads it)
-CURRENCY_SOURCES = (
-    ("wasco_total_usd_currency", "USD", "total_usd"),
-    ("wasco_total_myr_currency", "MYR", "total_myr"),
+# (Currency field, hidden Link field that supplies its symbol, currency stored)
+CURRENCY_OPTIONS = (
+    ("total_usd", "wasco_total_usd_currency", "USD"),
+    ("total_myr", "wasco_total_myr_currency", "MYR"),
 )
 
 
 def execute():
-    create_fields_with_update()
+    create_missing_fields()
+    ensure_currency_options()
     backfill_currency_sources()
     clear_caches()
 
 
-def create_fields_with_update():
-    """Create missing fields and refresh properties on existing ones."""
-    create_custom_fields(
-        {"Material Request": MATERIAL_REQUEST_FIELDS},
-        update=True,
-    )
+def create_missing_fields():
+    """Create the hidden Link fields and anything else not yet present."""
+    try:
+        create_custom_fields({"Material Request": MATERIAL_REQUEST_FIELDS}, update=True)
+    except TypeError:
+        # Older/newer Frappe without the ``update`` argument.
+        create_custom_fields({"Material Request": MATERIAL_REQUEST_FIELDS})
+
+
+def ensure_currency_options():
+    """Point ``options`` of each Currency field at its hidden Link field.
+
+    ``create_custom_fields`` only guarantees that missing Custom Fields are
+    created; it does not reliably rewrite ``options`` on ones that already
+    exist. Setting the value on the Custom Field record itself always works,
+    which is what actually fixes the symbol on a live site.
+    """
+    for currency_field, source_field, _currency in CURRENCY_OPTIONS:
+        if not frappe.db.get_value(
+            "Custom Field", {"dt": "Material Request", "fieldname": source_field}
+        ):
+            frappe.logger("wasco").warning(
+                "Material Request.{0} missing; cannot set options on {1}".format(
+                    source_field, currency_field
+                )
+            )
+            continue
+
+        name = frappe.db.get_value(
+            "Custom Field", {"dt": "Material Request", "fieldname": currency_field}
+        )
+        if not name:
+            frappe.logger("wasco").warning(
+                "Material Request.{0} missing; skipped".format(currency_field)
+            )
+            continue
+
+        current = frappe.db.get_value("Custom Field", name, "options")
+        if current == source_field:
+            continue
+
+        frappe.db.set_value("Custom Field", name, "options", source_field)
+        frappe.logger("wasco").info(
+            "Material Request.{0}.options: {1!r} -> {2!r}".format(
+                currency_field, current, source_field
+            )
+        )
 
 
 def backfill_currency_sources():
     """Fill the hidden Currency source fields where they are still empty."""
-    for fieldname, currency, _currency_field in CURRENCY_SOURCES:
+    for _currency_field, fieldname, currency in CURRENCY_OPTIONS:
         frappe.db.sql(
             """
             UPDATE `tabMaterial Request`
